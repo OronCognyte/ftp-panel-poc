@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://assets.hydrogen.sagittarius.connect.product.adaptavist.com; style-src 'self'; connect-src https://assets.hydrogen.sagittarius.connect.product.adaptavist.com; img-src data:; base-uri 'none'; form-action 'none'">
+<title>FTP Files (POC)</title>
+<link rel="stylesheet" href="ftp-panel.css">
+<!-- Adaptavist Bridge: issue context + Jira REST calls as the viewing user (ScriptRunner Cloud Script Fragments) -->
+<script src="https://assets.hydrogen.sagittarius.connect.product.adaptavist.com/public/js/bridge.js"></script>
+</head>
+<body>
+<div class="banner">PROOF OF CONCEPT: mock credentials only. No FTP account is created.</div>
+
+<div id="intro">
+  <p class="muted" id="ctx">Loading issue context…</p>
+  <button id="get-btn" class="btn primary" disabled>Get FTP credentials</button>
+</div>
+
+<div id="result" hidden>
+  <h3 id="result-title"></h3>
+  <div id="result-body"></div>
+  <button id="close-btn" class="btn">Close</button>
+</div>
+
+<details id="diag">
+  <summary>POC details</summary>
+  <ul id="diag-list"></ul>
+</details>
+
+<script src="ftp-panel.js"></script>
+</body>
+</html>
