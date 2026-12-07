@@ -95,13 +95,47 @@
 
   // ---- Context -------------------------------------------------------------------------------------
 
+  // POC diagnostics: list what the bridge exposes (names and types only, values only for small scalars).
+  function describe(obj, depth) {
+    if (obj === null || obj === undefined) return String(obj);
+    var t = typeof obj;
+    if (t === 'function') return 'fn';
+    if (t !== 'object') return t === 'string' ? JSON.stringify(obj.slice(0, 40)) : String(obj);
+    if (depth <= 0) return '{…}';
+    var keys = [];
+    try { keys = Object.keys(obj).slice(0, 25); } catch (e) { return '{?}'; }
+    return '{' + keys.map(function (k) { return k + ':' + describe(obj[k], depth - 1); }).join(', ') + '}';
+  }
+
+  function dumpBridge() {
+    var names = [];
+    try { names = Object.keys(window).filter(function (k) { return /adaptavist|bridge|^AP$/i.test(k); }); } catch (e) { /* ignore */ }
+    diag('Globals: ' + (names.join(', ') || 'none'));
+    names.forEach(function (n) { diag(n + ' = ' + describe(window[n], 2)); });
+  }
+
+  function findIssueContext() {
+    var c = window.AdaptavistBridgeContext;
+    var cands = [c && c.context, c, c && c.context && c.context.extension, c && c.extension];
+    for (var i = 0; i < cands.length; i++) {
+      var x = cands[i];
+      if (!x) continue;
+      var key = x.issueKey || (x.issue && x.issue.key);
+      if (key) return { issueKey: key, projectKey: x.projectKey || (x.project && x.project.key), location: x.location };
+    }
+    return null;
+  }
+
   function waitForBridge(timeoutMs) {
     return new Promise(function (resolve, reject) {
       var start = Date.now();
       (function poll() {
-        var ctx = window.AdaptavistBridgeContext && window.AdaptavistBridgeContext.context;
-        if (window.AdaptavistBridge && ctx && ctx.issueKey) return resolve(ctx);
-        if (Date.now() - start > timeoutMs) return reject(new Error('Adaptavist Bridge context not available'));
+        var ctx = window.AdaptavistBridge ? findIssueContext() : null;
+        if (ctx) return resolve(ctx);
+        if (Date.now() - start > timeoutMs) {
+          dumpBridge();
+          return reject(new Error('Adaptavist Bridge context not available'));
+        }
         setTimeout(poll, 100);
       })();
     });
@@ -112,7 +146,7 @@
       diag('Demo mode: fake context, no Jira call');
       return Promise.resolve({ issueKey: 'DEMO-1', projectKey: 'DEMO', location: 'local preview' });
     }
-    return waitForBridge(5000);
+    return waitForBridge(8000);
   }
 
   // ---- Jira read (as the viewing user, through the bridge) -----------------------------------------
