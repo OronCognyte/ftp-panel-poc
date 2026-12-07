@@ -110,7 +110,7 @@
   function dumpBridge() {
     var names = [];
     try { names = Object.keys(window).filter(function (k) { return /adaptavist|bridge|^AP$/i.test(k); }); } catch (e) { /* ignore */ }
-    diag('Globals: ' + (names.join(', ') || 'none'));
+    diag('Globals: ' + (names.join(', ') || 'none') + '; AdaptavistBridge by name: ' + describe(getBridge(), 1));
     names.forEach(function (n) { diag(n + ' = ' + describe(window[n], 2)); });
   }
 
@@ -126,11 +126,18 @@
     return null;
   }
 
+  // The bridge may be a top-level const (not a window property), so look it up by name too.
+  function getBridge() {
+    /* global AdaptavistBridge */
+    try { if (typeof AdaptavistBridge !== 'undefined') return AdaptavistBridge; } catch (e) { /* ignore */ }
+    return window.AdaptavistBridge || null;
+  }
+
   function waitForBridge(timeoutMs) {
     return new Promise(function (resolve, reject) {
       var start = Date.now();
       (function poll() {
-        var ctx = window.AdaptavistBridge ? findIssueContext() : null;
+        var ctx = getBridge() ? findIssueContext() : null;
         if (ctx) return resolve(ctx);
         if (Date.now() - start > timeoutMs) {
           dumpBridge();
@@ -160,7 +167,7 @@
   }
 
   function bridgeGet(url) {
-    return Promise.resolve(window.AdaptavistBridge.request({ url: url, type: 'GET' })).then(parseBody);
+    return Promise.resolve(getBridge().request({ url: url, type: 'GET' })).then(parseBody);
   }
 
   function resolveCaseField() {
