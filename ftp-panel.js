@@ -4,12 +4,14 @@
 // issue through the Adaptavist Bridge. What it does NOT do: call any credentials API. The "backend"
 // below is a mock that returns fake values. No secret, tenant, API URL or customer data is in this file.
 //
-// Configuration comes from the fragment URL's query string, so the page itself stays generic:
-//   ?caseField=customfield_NNNNN   custom field holding the case number (required)
+// The case-number field is found by name (CASE_FIELD_NAME) through the bridge, so no site-specific ID is
+// hard-coded. Optional query parameters (only where the page URL is visible to the script):
+//   ?caseField=customfield_NNNNN   use this field ID instead of the name lookup
 //   ?demo=1                        local preview outside Jira (fake issue context, no Jira call)
 (function () {
   'use strict';
 
+  var CASE_FIELD_NAME = 'Case ID';
   var params = new URLSearchParams(window.location.search);
   var CASE_FIELD = params.get('caseField') || '';
   var DEMO = params.get('demo') === '1';
@@ -123,11 +125,26 @@
     return res;
   }
 
+  function bridgeGet(url) {
+    return Promise.resolve(window.AdaptavistBridge.request({ url: url, type: 'GET' })).then(parseBody);
+  }
+
+  function resolveCaseField() {
+    if (DEMO || CASE_FIELD) return Promise.resolve(CASE_FIELD);
+    var url = '/rest/api/3/field/search?type=custom&maxResults=50&query=' + encodeURIComponent(CASE_FIELD_NAME);
+    return bridgeGet(url).then(function (data) {
+      var hits = ((data && data.values) || []).filter(function (f) { return f.name === CASE_FIELD_NAME; });
+      if (hits.length !== 1) throw new Error('Expected exactly one field named "' + CASE_FIELD_NAME + '", found ' + hits.length);
+      CASE_FIELD = hits[0].id;
+      diag('Field "' + CASE_FIELD_NAME + '" resolved to ' + CASE_FIELD);
+      return CASE_FIELD;
+    });
+  }
+
   function readCaseId() {
     if (DEMO) return Promise.resolve('00123456');
     var url = '/rest/api/3/issue/' + encodeURIComponent(issueKey) + '?fields=' + encodeURIComponent(CASE_FIELD);
-    return Promise.resolve(window.AdaptavistBridge.request({ url: url, type: 'GET' })).then(function (res) {
-      var data = parseBody(res);
+    return bridgeGet(url).then(function (data) {
       var value = data && data.fields ? data.fields[CASE_FIELD] : null;
       diag('Read ' + CASE_FIELD + ' through the bridge: ' + (value ? 'value present' : 'empty'));
       return value == null ? '' : String(value).trim();
@@ -197,26 +214,39 @@
       });
   }
 
-  el('get-btn').addEventListener('click', getCredentials);
-  el('close-btn').addEventListener('click', function () {
-    el('result').hidden = true;
-    el('intro').hidden = false;
-  });
+  function init() {
+    el('get-btn').addEventListener('click', getCredentials);
+    el('close-btn').addEventListener('click', function () {
+      el('result').hidden = true;
+      el('intro').hidden = false;
+    });
 
-  if (!DEMO && !FIELD_ID_PATTERN.test(CASE_FIELD)) {
-    el('ctx').textContent = 'Configuration error: add ?caseField=customfield_NNNNN to the fragment URL.';
-    diag('Missing or invalid caseField parameter');
-    return;
+    if (CASE_FIELD && !FIELD_ID_PATTERN.test(CASE_FIELD)) {
+      el('ctx').textContent = 'Configuration error: invalid caseField parameter.';
+      diag('Invalid caseField parameter');
+      return;
+    }
+
+    loadContext()
+      .then(function (ctx) {
+        issueKey = ctx.issueKey;
+        projectKey = ctx.projectKey || '?';
+        diag('Context: issue ' + issueKey + ', project ' + projectKey + ', location ' + (ctx.location || '?'));
+        return resolveCaseField().then(function () {
+          el('ctx').textContent = 'Issue ' + issueKey + ' (project ' + projectKey + ')';
+          el('get-btn').disabled = false;
+        });
+      })
+      .catch(function (e) {
+        el('ctx').textContent = 'Panel could not start: ' + e.message + (DEMO ? '' : '. Use ?demo=1 to preview outside Jira.');
+        diag(e.message);
+      });
   }
 
-  loadContext().then(function (ctx) {
-    issueKey = ctx.issueKey;
-    projectKey = ctx.projectKey || '?';
-    el('ctx').textContent = 'Issue ' + issueKey + ' (project ' + projectKey + ')';
-    diag('Context: issue ' + issueKey + ', project ' + projectKey + ', location ' + (ctx.location || '?'));
-    el('get-btn').disabled = false;
-  }, function (e) {
-    el('ctx').textContent = 'Not running inside a Jira issue (' + e.message + '). Use ?demo=1 to preview.';
-    diag(e.message);
-  });
+  // The panel markup may be injected after this script loads: wait until it is there.
+  (function waitForMarkup(tries) {
+    if (el('get-btn')) return init();
+    if (tries > 50) return;
+    setTimeout(function () { waitForMarkup(tries + 1); }, 100);
+  })(0);
 })();

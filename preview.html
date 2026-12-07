@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>FTP Files POC - local preview</title>
+<link rel="stylesheet" href="ftp-panel.css">
+</head>
+<body>
+<!-- Local preview only (not used by Jira). Open with ?demo=1. Loads the panel markup, then the script. -->
+<div id="panel"></div>
+<script>
+fetch('ftp-panel.html').then(function (r) { return r.text(); }).then(function (html) {
+  document.getElementById('panel').innerHTML = html;
+  var s = document.createElement('script');
+  s.src = 'ftp-panel.js';
+  document.body.appendChild(s);
+});
+</script>
+</body>
+</html>
