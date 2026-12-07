@@ -133,10 +133,25 @@
     return window.AdaptavistBridge || null;
   }
 
+  var BRIDGE_URL = 'https://assets.hydrogen.sagittarius.connect.product.adaptavist.com/public/js/bridge.js';
+  var bridgeInjected = false;
+
+  function injectBridge() {
+    if (bridgeInjected) return;
+    bridgeInjected = true;
+    diag('AdaptavistBridge missing after 2 s: loading bridge.js');
+    var s = document.createElement('script');
+    s.src = BRIDGE_URL;
+    s.onload = function () { diag('bridge.js loaded; AdaptavistBridge: ' + describe(getBridge(), 1)); };
+    s.onerror = function () { diag('bridge.js failed to load (CSP or network)'); };
+    document.head.appendChild(s);
+  }
+
   function waitForBridge(timeoutMs) {
     return new Promise(function (resolve, reject) {
       var start = Date.now();
       (function poll() {
+        if (!getBridge() && Date.now() - start > 2000) injectBridge();
         var ctx = getBridge() ? findIssueContext() : null;
         if (ctx) return resolve(ctx);
         if (Date.now() - start > timeoutMs) {
